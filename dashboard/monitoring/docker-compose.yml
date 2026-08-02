@@ -1,0 +1,60 @@
+# Optional Prometheus/Grafana stack for dashboard/app.py's /metrics endpoint.
+# Not required to run the dashboard locally (`uvicorn dashboard.app:app` is
+# enough) -- this exists so a real monitoring stack is a `docker compose up`
+# away when actually needed. Run from this directory:
+#   cd dashboard/monitoring && docker compose up --build
+
+services:
+  dashboard:
+    build:
+      context: ../..          # project root (needs requirements.txt + full source tree)
+      dockerfile: dashboard/monitoring/Dockerfile
+    env_file:
+      - ../../.env
+    ports:
+      - "8050:8050"
+    volumes:
+      # Mount the real project root so the container reads whatever
+      # full_evaluation_results.csv / drift / cost artifacts you last
+      # generated locally, without rebuilding the image every time you
+      # re-run a phase script.
+      - ../..:/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8050/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:v3.12.0
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      dashboard:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:12.4.0
+    env_file:
+      - ../../.env
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin123}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus_data:
+  grafana_data:

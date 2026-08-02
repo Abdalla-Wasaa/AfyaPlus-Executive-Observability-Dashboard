@@ -96,13 +96,12 @@ def get_settings() -> Settings:
 
     wk2_path_raw = os.getenv("WK2_CAPSTONE_PATH", "../wk2_capstone_project")
     wk2_path = (PROJECT_ROOT / wk2_path_raw).resolve()
-    if mode == "wk2_agent" and not (wk2_path / "src" / "afyaplus_agent").is_dir():
-        raise RuntimeError(
-            f"SYSTEM_UNDER_TEST_MODE=wk2_agent but {wk2_path} does not look "
-            "like the wk2_capstone_project repo (missing "
-            "src/afyaplus_agent/). Fix WK2_CAPSTONE_PATH in .env, or switch "
-            "to SYSTEM_UNDER_TEST_MODE=direct_llm."
-        )
+    # Deliberately NOT validated here: get_settings() is called by every
+    # process that touches config, including the dashboard container, which
+    # never needs wk2_capstone_project to exist (it only reads already-
+    # generated artifacts). The actual existence check lives in
+    # evaluation/system_under_test.py::Wk2AgentClient.__init__, which is
+    # the only place that ever spawns a subprocess into wk2_path.
 
     return Settings(
         system_under_test_mode=mode,
