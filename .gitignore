@@ -1,0 +1,25 @@
+# --- Secrets ---
+.env
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+venv/
+.venv/
+
+# --- Prometheus/Grafana local volumes (docker-compose managed) ---
+dashboard/monitoring/prometheus_data/
+dashboard/monitoring/grafana_data/
+
+# --- OS / editor ---
+.DS_Store
+.vscode/
+
+# NOTE: full_evaluation_results.csv, drift/monthly_reports/*.html, cost CSV
+# outputs, and executive_summary.pdf are graded deliverables — intentionally
+# NOT ignored. They must be committed so the rubric artifacts are reviewable
+# directly from the repo.
