@@ -1,0 +1,44 @@
+groups:
+  - name: afyaplus_dashboard
+    rules:
+      - alert: AfyaPlusDashboardDown
+        expr: up{job="afyaplus_dashboard"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: AfyaPlus Executive Dashboard /metrics endpoint is unavailable
+
+      - alert: AfyaPlusDashboardHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(dashboard_response_latency_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: AfyaPlus Dashboard p95 response latency has exceeded two seconds
+
+      - alert: AfyaPlusQualityGatePassRateLow
+        expr: afyaplus_quality_gate_pass_rate < 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Phase 1 quality-gate pass rate has dropped below 50 percent
+
+      - alert: AfyaPlusDriftAlertsPresent
+        expr: afyaplus_drift_alert_count_latest_month > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Phase 2 logged at least one drift alert for the most recent month
+
+      - alert: AfyaPlusBudgetUtilizationHigh
+        expr: afyaplus_budget_utilization_pct > 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Phase 3 projected budget utilization has exceeded 90 percent

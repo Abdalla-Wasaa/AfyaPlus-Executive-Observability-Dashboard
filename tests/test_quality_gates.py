@@ -15,6 +15,7 @@ def _settings(**overrides) -> Settings:
         model_base_url="https://openrouter.ai/api/v1",
         candidate_models=["openai/gpt-4o-mini"],
         judge_model="openai/gpt-4o",
+        full_evaluation_results_csv=Path("full_evaluation_results.csv"),
         quality_gate_min_rouge_l=0.30,
         quality_gate_min_token_f1=0.30,
         quality_gate_min_judge_overall=3.5,

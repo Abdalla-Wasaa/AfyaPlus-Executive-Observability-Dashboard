@@ -18,8 +18,19 @@ Planned modules (not yet implemented — see the spec's task breakdown):
 - `routers/cost.py` — reads `cost/` outputs, budget utilization + 30-day projection
 - `templates/` — Jinja2 dashboard pages
 - `monitoring/` — optional `docker-compose.yml` + `prometheus.yml` +
-  `alert_rules.yml` for the Prometheus/Grafana stack (extends
-  `wk3/tuesday/docker-compose.yml` etc.) — not required to run the dashboard
-  itself, which works standalone via `uvicorn`.
+  `alert_rules.yml` + Grafana provisioning/dashboard JSON for a real
+  Prometheus/Grafana stack (extends `wk3/tuesday/docker-compose.yml`
+  etc.), scraping this app's `/metrics`. Not required to run the dashboard
+  itself, which works standalone via `uvicorn`. Run with
+  `cd dashboard/monitoring && docker compose up --build`.
+  **Validation status**: `docker compose config` confirms the compose file
+  + env substitution resolve correctly, and every YAML/JSON file in this
+  folder parses cleanly. A full `docker compose up --build` was attempted
+  but not completed in the sandbox this was built in — its Docker build
+  network was heavily throttled (single-digit-to-low-hundreds KB/s per
+  package, confirmed via a minimal `docker run python:3.12-slim` test),
+  making a full `requirements.txt` install impractically slow there. Try
+  it on a normal connection; if it's slow for you too, that's a real
+  signal worth investigating, not expected behavior.
 
-Run (once implemented): `uvicorn dashboard.app:app --reload --port 8050`
+Run: `uvicorn dashboard.app:app --reload --port 8050`

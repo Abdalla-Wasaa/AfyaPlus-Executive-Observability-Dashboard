@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AfyaPlus Executive Observability Dashboard</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0; padding: 2rem; background: #f6f7f9; color: #1a1d23;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #14161a; color: #e6e8eb; }
+    .panel { background: #1e2126 !important; border-color: #2c3038 !important; }
+    table { color: #e6e8eb; }
+    th { background: #2a2e35 !important; }
+    tr:nth-child(even) td { background: #24272d !important; }
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .subtitle { color: #6b7280; margin-bottom: 1.5rem; font-size: 0.9rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1.25rem; }
+  .panel {
+    background: #fff; border: 1px solid #e2e5ea; border-radius: 10px;
+    padding: 1.25rem 1.5rem; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .panel h2 { margin-top: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+  .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+  .badge.ok { background: #d1fae5; color: #065f46; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  .badge.fail { background: #fee2e2; color: #991b1b; }
+  .badge.pending { background: #e5e7eb; color: #4b5563; }
+  .not-run { color: #6b7280; font-style: italic; font-size: 0.9rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.82rem; margin-top: 0.5rem; }
+  th, td { text-align: left; padding: 0.4rem 0.55rem; border-bottom: 1px solid #eef0f2; }
+  th { background: #f3f4f6; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafbfc; }
+  .metric-row { display: flex; justify-content: space-between; padding: 0.25rem 0; font-size: 0.9rem; }
+  .metric-row .value { font-weight: 600; }
+  a { color: #2563eb; }
+  code { background: #eef0f2; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.85em; }
+  .footer { margin-top: 2rem; font-size: 0.78rem; color: #6b7280; }
+</style>
+</head>
+<body>
+
+<h1>AfyaPlus Executive Observability Dashboard</h1>
+<p class="subtitle">
+  System under test: <code>{{ settings.system_under_test_mode }}</code> ·
+  Live view over Phases 1-3 artifacts, refreshed on every page load.
+</p>
+
+<div class="grid">
+
+  <!-- System health -->
+  <div class="panel">
+    <h2>System Health</h2>
+    {% for name, phase in health.phases.items() %}
+      <div class="metric-row">
+        <span>{{ name | capitalize }}</span>
+        {% if phase.available %}
+          <span class="badge ok">available</span>
+        {% else %}
+          <span class="badge pending">not yet run</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <p class="not-run">Prometheus metrics: <a href="/metrics">/metrics</a> &middot; <a href="/health">/health</a> (JSON)</p>
+  </div>
+
+  <!-- Quality matrix -->
+  <div class="panel">
+    <h2>Quality Matrix
+      {% if quality.available %}
+        {% if quality.overall_gate_pass_rate >= 0.8 %}<span class="badge ok">{{ "%.0f"|format(quality.overall_gate_pass_rate * 100) }}% gate pass</span>
+        {% elif quality.overall_gate_pass_rate >= 0.5 %}<span class="badge warn">{{ "%.0f"|format(quality.overall_gate_pass_rate * 100) }}% gate pass</span>
+        {% else %}<span class="badge fail">{{ "%.0f"|format(quality.overall_gate_pass_rate * 100) }}% gate pass</span>{% endif %}
+      {% endif %}
+    </h2>
+    {% if quality.available %}
+      <table>
+        <tr><th>System</th><th>Model</th><th>ROUGE-L</th><th>Token-F1</th><th>Judge</th><th>Gate pass</th></tr>
+        {% for row in quality.by_system_model %}
+        <tr>
+          <td>{{ row.system }}</td>
+          <td>{{ row.model }}</td>
+          <td>{{ "%.3f"|format(row.rouge_l) }}</td>
+          <td>{{ "%.3f"|format(row.token_f1) }}</td>
+          <td>{{ "%.2f"|format(row.judge_overall) }}/5</td>
+          <td>{{ "%.0f"|format(row.gate_pass_rate * 100) }}%</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="not-run">{{ quality.total_rows }} evaluated rows &middot; updated {{ quality.last_updated }}</p>
+    {% else %}
+      <p class="not-run">{{ quality.message }}</p>
+    {% endif %}
+  </div>
+
+  <!-- Drift status -->
+  <div class="panel">
+    <h2>Drift Status</h2>
+    {% if drift.available %}
+      <table>
+        <tr><th>Month</th><th>Dataset drift</th><th>Columns drifted</th><th>Alerts</th><th>Report</th></tr>
+        {% for row in drift.trend %}
+        <tr>
+          <td>{{ row.month }}</td>
+          <td>
+            {% if row.dataset_drift_detected %}<span class="badge fail">drifted</span>
+            {% else %}<span class="badge ok">stable</span>{% endif %}
+          </td>
+          <td>{{ row.columns_drifted }}/{{ row.columns_checked }}</td>
+          <td>{{ row.alert_count }}</td>
+          <td><a href="/drift/reports/drift_report_{{ row.month }}.html" target="_blank">view</a></td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="not-run">{{ drift.recent_alerts | length }} recent alert(s) logged &middot; updated {{ drift.last_updated }}</p>
+    {% else %}
+      <p class="not-run">{{ drift.message }}</p>
+    {% endif %}
+  </div>
+
+  <!-- Cost / budget -->
+  <div class="panel">
+    <h2>Budget Utilization
+      {% if cost.available %}
+        {% if cost.budget_utilization_pct < 50 %}<span class="badge ok">{{ cost.budget_utilization_pct }}%</span>
+        {% elif cost.budget_utilization_pct < 90 %}<span class="badge warn">{{ cost.budget_utilization_pct }}%</span>
+        {% else %}<span class="badge fail">{{ cost.budget_utilization_pct }}%</span>{% endif %}
+      {% endif %}
+    </h2>
+    {% if cost.available %}
+      <div class="metric-row"><span>Projected {{ cost.projection_days }}-day spend</span>
+        <span class="value">${{ "%.2f"|format(cost.total_projected_cost_usd) }}</span></div>
+      <div class="metric-row"><span>{{ cost.projection_days }}-day budget</span>
+        <span class="value">${{ "%.2f"|format(cost.daily_budget_limit_usd * cost.projection_days) }}</span></div>
+      {% if cost.savings_recommendation %}
+        <p class="not-run">{{ cost.savings_recommendation.recommendation }}</p>
+      {% endif %}
+      <p class="not-run">updated {{ cost.last_updated }}</p>
+    {% else %}
+      <p class="not-run">{{ cost.message }}</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<p class="footer">
+  AfyaPlus Executive Observability Dashboard &middot; Week 3 Capstone &middot;
+  data sourced live from <code>full_evaluation_results.csv</code>,
+  <code>drift/drift_trend_table.csv</code>, and <code>cost/*.csv</code> — no
+  numbers on this page are hand-entered.
+</p>
+
+</body>
+</html>

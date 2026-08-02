@@ -1,0 +1,9 @@
+{
+  "current_system": "wk2_agent",
+  "current_projected_cost_usd": 0.0,
+  "current_system_eligible": false,
+  "current_system_reasons": "latency 7645.3ms > max 5000.0ms",
+  "recommendation": "wk2_agent does not meet its own requirements either (latency 7645.3ms > max 5000.0ms), and no eligible alternative exists among evaluated candidates. This is not a model-substitution problem \u2014 recommend addressing the specific failing dimension(s) directly (e.g. latency optimization) rather than switching models.",
+  "savings_usd": 0.0,
+  "savings_pct": 0.0
+}

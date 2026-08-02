@@ -27,6 +27,7 @@ class Settings:
     model_base_url: str
     candidate_models: list[str]
     judge_model: str
+    full_evaluation_results_csv: Path
 
     # --- Phase 1: quality gates ---
     quality_gate_min_rouge_l: float
@@ -55,10 +56,6 @@ class Settings:
 
     # --- Phase 5: reports ---
     exec_summary_output: Path
-
-    @property
-    def full_evaluation_results_csv(self) -> Path:
-        return PROJECT_ROOT / "full_evaluation_results.csv"
 
 
 def _split_models(raw: str) -> list[str]:
@@ -99,13 +96,12 @@ def get_settings() -> Settings:
 
     wk2_path_raw = os.getenv("WK2_CAPSTONE_PATH", "../wk2_capstone_project")
     wk2_path = (PROJECT_ROOT / wk2_path_raw).resolve()
-    if mode == "wk2_agent" and not (wk2_path / "src" / "afyaplus_agent").is_dir():
-        raise RuntimeError(
-            f"SYSTEM_UNDER_TEST_MODE=wk2_agent but {wk2_path} does not look "
-            "like the wk2_capstone_project repo (missing "
-            "src/afyaplus_agent/). Fix WK2_CAPSTONE_PATH in .env, or switch "
-            "to SYSTEM_UNDER_TEST_MODE=direct_llm."
-        )
+    # Deliberately NOT validated here: get_settings() is called by every
+    # process that touches config, including the dashboard container, which
+    # never needs wk2_capstone_project to exist (it only reads already-
+    # generated artifacts). The actual existence check lives in
+    # evaluation/system_under_test.py::Wk2AgentClient.__init__, which is
+    # the only place that ever spawns a subprocess into wk2_path.
 
     return Settings(
         system_under_test_mode=mode,
@@ -114,6 +110,7 @@ def get_settings() -> Settings:
         model_base_url=os.getenv("MODEL_BASE_URL", "https://openrouter.ai/api/v1"),
         candidate_models=candidate_models,
         judge_model=judge_model,
+        full_evaluation_results_csv=PROJECT_ROOT / "full_evaluation_results.csv",
         quality_gate_min_rouge_l=float(os.getenv("QUALITY_GATE_MIN_ROUGE_L", "0.30")),
         quality_gate_min_token_f1=float(os.getenv("QUALITY_GATE_MIN_TOKEN_F1", "0.30")),
         quality_gate_min_judge_overall=float(

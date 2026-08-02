@@ -110,6 +110,14 @@ class Wk2AgentClient:
     def __init__(self, settings: Settings, model_label: str = "gpt-oss:120b-cloud"):
         self.model = model_label
         wk2_root = settings.wk2_capstone_path
+        if not (wk2_root / "src" / "afyaplus_agent").is_dir():
+            raise RuntimeError(
+                f"{wk2_root} does not look like the wk2_capstone_project repo "
+                "(missing src/afyaplus_agent/). Fix WK2_CAPSTONE_PATH in .env, "
+                "or switch to SYSTEM_UNDER_TEST_MODE=direct_llm. (Running in "
+                "Docker? wk2_capstone_project isn't mounted into the "
+                "dashboard container by design — see dashboard/monitoring/README.md.)"
+            )
         wk2_python = wk2_root / "venv" / "bin" / "python"
         if not wk2_python.exists():
             raise RuntimeError(
