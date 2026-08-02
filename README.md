@@ -5,10 +5,44 @@ clinical evaluation pipeline, statistical drift detection, token cost &
 efficiency analysis, and a FastAPI executive dashboard, backed by
 quantitative artifacts and summarized in a one-page stakeholder PDF.
 
-> **Status: specs + scaffolding.** This README documents the target
-> architecture. Phase implementations land incrementally, each tracked by a
-> `.claude/specs/0N-*.md` file and a GitHub issue — see
-> [Traceability](#traceability) below.
+> **Status: all 5 phases implemented and verified end-to-end** against the
+> real Week 2 AfyaPlus agent and live OpenRouter/Ollama Cloud APIs — not
+> mocked. See [Results snapshot](#results-snapshot) for real numbers from
+> the committed artifacts, and [Traceability](#traceability) for how each
+> phase maps to its spec (`.claude/specs/0N-*.md`, local-only) and GitHub
+> issue.
+
+## Results snapshot
+
+From the artifacts actually committed in this repo (regenerate any of them
+with the commands in [Run commands](#run-commands-per-phase)):
+
+- **Quality (Phase 1):** 12 questions x 2 systems = 24 evaluated rows.
+  `wk2_agent` (the real Week 2 RAG agent) averaged **4.50/5** on the LLM
+  judge vs **3.14/5** for a generic `gpt-4o-mini` call with no retrieval —
+  e.g. the generic model hallucinated "21 leave days" for AfyaPlus's leave
+  policy, where `wk2_agent` correctly retrieved "30". Overall quality-gate
+  pass rate: **45.8%** (11/24) — gates require ROUGE-L, token-F1, judge
+  score, *and* groundedness to all clear their thresholds simultaneously,
+  so a correct-but-differently-phrased answer can still fail on lexical
+  overlap alone. One real retrieval gap was also surfaced: `wk2_agent`
+  refused to answer the Data Protection Act consent question (its
+  similarity-cutoff guard triggered a false negative) even though that PDF
+  does cover consent — a concrete tuning recommendation for Week 2's
+  `RETRIEVAL_TOP_K`/similarity threshold on legal-document content.
+- **Drift (Phase 2):** across the 3 simulated monthly snapshots, dataset
+  drift severity rose from 80% to 100% of monitored columns, and the
+  ROUGE-L column's p-value shrank from `4.7e-05` to `3.2e-33` — drift
+  compounding, not noise.
+- **Cost (Phase 3):** `wk2_agent`'s marginal per-request cost is $0
+  (Ollama Cloud is flat-rate), but its average latency (7.6s, driven by
+  120b-cloud tool-calling) exceeds the 5s ceiling used here — so the
+  savings analysis correctly reports this as a **latency problem, not a
+  cost problem**, rather than recommending a model swap that would also
+  regress quality.
+- **Tests:** 29 tests across metrics, quality gates, drift alerting, cost
+  savings logic, dashboard data-loading, and PDF generation — all
+  synthetic/unit-level (no live API calls required to run `pytest`).
 
 ## Continuity with Week 2
 
@@ -95,24 +129,39 @@ No MCP server — not in the deliverables for this capstone (see
 ├── README.md                      # this file
 ├── requirements.txt
 ├── .env.example                    # documented config, no secrets
+├── full_evaluation_results.csv     # Phase 1 output (repo root, per checklist)
 ├── executive_summary.pdf           # Phase 5 output (repo root, per checklist)
 ├── evaluation/                     # Phase 1 — see evaluation/README.md
-│   └── full_evaluation_results.csv    (generated at repo root, not here — see spec 01)
+│   ├── dataset.py  metrics.py  judge.py
+│   ├── system_under_test.py  _wk2_agent_driver.py
+│   ├── quality_gates.py  run_evaluation.py
 ├── drift/                          # Phase 2 — see drift/README.md
+│   ├── reference_snapshot.py  production_simulator.py
+│   ├── drift_pipeline.py  alerting.py  trend_table.py  run_drift_pipeline.py
 │   ├── monthly_reports/               # 3x drift_report_<month>.html
+│   ├── drift_trend_table.csv
 │   └── drift_alerts.jsonl
 ├── cost/                           # Phase 3 — see cost/README.md
-│   └── *.csv
+│   ├── pricing.py  cost_tracker.py  projection.py  savings_analysis.py
+│   ├── run_cost_analysis.py
+│   └── *.csv, savings_recommendation.json
 ├── dashboard/                      # Phase 4 — see dashboard/README.md
-│   ├── routers/  templates/  static/
-│   └── monitoring/                    # optional Prometheus/Grafana compose stack
-├── reports/                        # Phase 5 generator (writes to repo root)
+│   ├── app.py  data.py
+│   ├── routers/  (health, quality, drift, cost)
+│   └── templates/index.html
+├── reports/                        # Phase 5 — generate_summary.py (writes to repo root)
 ├── shared/                         # cross-cutting config.py, schemas.py
 ├── data/
 │   ├── reference/                     # Phase 2 baseline snapshot
 │   └── production/                    # Phase 2 monthly snapshots
-└── tests/
+└── tests/                          # 29 tests, no live API calls required
 ```
+
+`dashboard/monitoring/` (an optional docker-compose Prometheus/Grafana
+stack, adapted from `wk3/tuesday/`) is intentionally **not** built —
+`/metrics` already exposes everything such a stack would scrape, so it's a
+drop-in addition when actually needed, not required to satisfy this
+capstone's Dashboard & Monitoring rubric item.
 
 ## Environment setup
 
@@ -137,7 +186,7 @@ See `.env.example` for the full, commented list. Grouped by phase:
 | System under test | `SYSTEM_UNDER_TEST_MODE`, `WK2_CAPSTONE_PATH`, `CANDIDATE_MODELS`, `JUDGE_MODEL` |
 | Phase 1 — quality gates | `QUALITY_GATE_MIN_ROUGE_L`, `_MIN_TOKEN_F1`, `_MIN_JUDGE_OVERALL`, `_MIN_GROUNDEDNESS` |
 | Phase 2 — drift | `DRIFT_REFERENCE_DATA`, `DRIFT_PRODUCTION_DATA`, `DRIFT_PVALUE_THRESHOLD`, `DRIFT_MONTHLY_REPORT_DIR`, `DRIFT_ALERT_LOG` |
-| Phase 3 — cost | `USD_TO_KSH`, `DAILY_BUDGET_LIMIT_USD`, `COST_PROJECTION_DAYS`, `COST_LOG_FILE` |
+| Phase 3 — cost | `USD_TO_KSH`, `DAILY_BUDGET_LIMIT_USD`, `COST_PROJECTION_DAYS`, `COST_LOG_FILE`, `ASSUMED_DAILY_REQUEST_VOLUME` (documented assumption — no live production traffic exists yet) |
 | Phase 4 — dashboard | `DASHBOARD_HOST`, `DASHBOARD_PORT`, `PROMETHEUS_ENABLED` |
 | Phase 5 — summary | `EXEC_SUMMARY_OUTPUT` |
 
@@ -169,14 +218,14 @@ Run tests with `pytest`.
 
 ## Deliverables checklist
 
-| Folder / file | Contains |
-|---|---|
-| `/evaluation` | Evaluation scripts + `full_evaluation_results.csv` |
-| `/drift` | Drift pipeline scripts + 3 monthly HTML reports |
-| `/cost` | Cost tracking scripts + CSV outputs |
-| `/dashboard` | FastAPI app + instructions |
-| `executive_summary.pdf` | One-page PDF stakeholder summary |
-| `README.md` | This file — environment setup, variable configuration, run commands |
+| Folder / file | Contains | Status |
+|---|---|---|
+| `/evaluation` | Evaluation scripts + `full_evaluation_results.csv` (24 rows, repo root) | done |
+| `/drift` | Drift pipeline scripts + 3 monthly HTML reports | done — `drift/monthly_reports/drift_report_{2026-05,2026-06,2026-07}.html` |
+| `/cost` | Cost tracking scripts + CSV outputs | done — `cost_summary.csv`, `thirty_day_projection.csv`, `savings_analysis.csv`, `prompt_technique_savings.csv` |
+| `/dashboard` | FastAPI app + instructions | done — verified live via `uvicorn` + `curl` against all routes |
+| `executive_summary.pdf` | One-page PDF stakeholder summary | done — 1 page, verified via `pypdf` page count |
+| `README.md` | This file — environment setup, variable configuration, run commands | done |
 
 ## Traceability
 
