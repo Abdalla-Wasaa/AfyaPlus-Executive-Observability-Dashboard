@@ -12,6 +12,7 @@ Run: `python -m cost.run_cost_analysis`
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -84,6 +85,7 @@ def run_cost_analysis() -> None:
         current_system = "wk2_agent" if settings.system_under_test_mode == "wk2_agent" else evaluated.iloc[0]["system"]
         recommendation = recommend_substitution(evaluated, current_system, settings.cost_projection_days)
         print("\nRecommendation:", recommendation["recommendation"])
+        (cost_dir / "savings_recommendation.json").write_text(json.dumps(recommendation, indent=2))
 
     # --- prompt_technique_savings.csv ---
     input_cost_per_token = MODEL_PRICING["openai/gpt-4o-mini"]["input"]
