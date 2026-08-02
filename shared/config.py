@@ -46,6 +46,7 @@ class Settings:
     daily_budget_limit_usd: float
     cost_projection_days: int
     cost_log_file: Path
+    assumed_daily_request_volume: int
 
     # --- Phase 4: dashboard ---
     dashboard_host: str
@@ -134,6 +135,7 @@ def get_settings() -> Settings:
         daily_budget_limit_usd=float(os.getenv("DAILY_BUDGET_LIMIT_USD", "10.00")),
         cost_projection_days=int(os.getenv("COST_PROJECTION_DAYS", "30")),
         cost_log_file=PROJECT_ROOT / os.getenv("COST_LOG_FILE", "cost/inference_costs.jsonl"),
+        assumed_daily_request_volume=int(os.getenv("ASSUMED_DAILY_REQUEST_VOLUME", "500")),
         dashboard_host=os.getenv("DASHBOARD_HOST", "0.0.0.0"),
         dashboard_port=int(os.getenv("DASHBOARD_PORT", "8050")),
         prometheus_enabled=_bool(os.getenv("PROMETHEUS_ENABLED", "true")),
