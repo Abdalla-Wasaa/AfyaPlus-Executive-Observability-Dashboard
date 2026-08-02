@@ -1,0 +1,4 @@
+month,dataset_drift_detected,share_of_drifted_columns,columns_checked,columns_drifted,alert_count,input_length_drifted,input_length_p_value,rouge_l_drifted,rouge_l_p_value,latency_ms_drifted,latency_ms_p_value,token_count_drifted,token_count_p_value
+2026-05,True,0.8,4,3,3,True,0.0,True,4.7487878961137165e-05,True,0.00018395764501293307,False,0.11228360286766195
+2026-06,True,1.0,4,4,4,True,0.0,True,2.8873674273022313e-11,True,8.832345232887228e-21,True,5.86730162802883e-14
+2026-07,True,1.0,4,4,4,True,0.0,True,3.2449472294453786e-33,True,2.49265231315905e-50,True,4.8365256663149875e-32
