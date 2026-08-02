@@ -28,6 +28,7 @@ def _settings(**overrides) -> Settings:
         daily_budget_limit_usd=10.0,
         cost_projection_days=30,
         cost_log_file=Path("."),
+        assumed_daily_request_volume=500,
         dashboard_host="0.0.0.0",
         dashboard_port=8050,
         prometheus_enabled=True,
