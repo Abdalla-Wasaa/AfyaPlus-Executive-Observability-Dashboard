@@ -1,0 +1,7 @@
+model,channel,bleu_4,rouge_l,token_f1,correctness,groundedness,relevance,helpfulness,alignment,judge_overall
+openai/gpt-4o,Mobile App,0.167,0.369,0.412,4.4,4.2,5.0,4.6,4.4,4.52
+openai/gpt-4o,USSD,0.164,0.364,0.463,4.2,4.0,4.8,4.2,4.2,4.28
+openai/gpt-4o,Web Portal,0.191,0.411,0.536,4.8,4.8,5.0,4.8,4.6,4.8
+openai/gpt-4o-mini,Mobile App,0.121,0.33,0.415,4.2,4.0,5.0,4.4,4.0,4.32
+openai/gpt-4o-mini,USSD,0.11,0.287,0.4,4.2,3.8,4.6,4.2,4.2,4.2
+openai/gpt-4o-mini,Web Portal,0.178,0.388,0.525,4.2,4.2,5.0,4.4,4.4,4.44
