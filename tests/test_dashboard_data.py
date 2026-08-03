@@ -20,6 +20,7 @@ def _settings(tmp_path: Path) -> Settings:
         quality_gate_min_token_f1=0.30,
         quality_gate_min_judge_overall=3.5,
         quality_gate_min_groundedness=3,
+        quality_gate_min_alignment=4.0,
         drift_reference_data=tmp_path / "data/reference/reference_data.csv",
         drift_production_data=tmp_path / "data/production/production_data.csv",
         drift_pvalue_threshold=0.05,
