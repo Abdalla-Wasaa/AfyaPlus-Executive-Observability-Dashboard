@@ -5,69 +5,57 @@ clinical evaluation pipeline, statistical drift detection, token cost &
 efficiency analysis, and a FastAPI executive dashboard, backed by
 quantitative artifacts and summarized in a one-page stakeholder PDF.
 
-> **Status: all 5 phases implemented and verified end-to-end** against the
-> real Week 2 AfyaPlus agent and live OpenRouter/Ollama Cloud APIs — not
-> mocked. See [Results snapshot](#results-snapshot) for real numbers from
-> the committed artifacts, and [Traceability](#traceability) for how each
-> phase maps to its spec (`.claude/specs/0N-*.md`, local-only) and GitHub
-> issue.
+> **Status: all 5 phases implemented and verified end-to-end** against live
+> OpenRouter APIs — not mocked. Phase 1 evaluates **gpt-4o-mini and gpt-4o
+> directly** (per the capstone brief), judged by a third, distinct model
+> (`gpt-4.1`) so nothing grades its own output. See [Results
+> snapshot](#results-snapshot) for real numbers from the committed
+> artifacts, and [Traceability](#traceability) for how each phase maps to
+> its spec (`.claude/specs/0N-*.md`, local-only) and GitHub issue.
 
 ## Results snapshot
 
 From the artifacts actually committed in this repo (regenerate any of them
 with the commands in [Run commands](#run-commands-per-phase)):
 
-- **Quality (Phase 1):** 12 questions x 2 systems = 24 evaluated rows.
-  `wk2_agent` (the real Week 2 RAG agent) averaged **4.50/5** on the LLM
-  judge vs **3.14/5** for a generic `gpt-4o-mini` call with no retrieval —
-  e.g. the generic model hallucinated "21 leave days" for AfyaPlus's leave
-  policy, where `wk2_agent` correctly retrieved "30". Overall quality-gate
-  pass rate: **45.8%** (11/24) — gates require ROUGE-L, token-F1, judge
-  score, *and* groundedness to all clear their thresholds simultaneously,
-  so a correct-but-differently-phrased answer can still fail on lexical
-  overlap alone. One real retrieval gap was also surfaced: `wk2_agent`
-  refused to answer the Data Protection Act consent question (its
-  similarity-cutoff guard triggered a false negative) even though that PDF
-  does cover consent — a concrete tuning recommendation for Week 2's
-  `RETRIEVAL_TOP_K`/similarity threshold on legal-document content.
+- **Quality (Phase 1):** 15 clinical questions, balanced 5/5/5 across the
+  USSD / Mobile App / Web Portal channels, x 2 models = 30 evaluated rows.
+  `gpt-4o` averaged **4.53/5** on the 5-dimension LLM judge (correctness,
+  groundedness, relevance, helpfulness, alignment) vs **4.32/5** for
+  `gpt-4o-mini` — a real but modest quality edge. The cost/quality
+  trade-off is the more interesting finding: `gpt-4o` costs **~15.6x more
+  per request** (`$0.0011` vs `$0.00007`) for that ~5% judge-score gain,
+  and its clinical-safety-gated pass rate (66.7%, 20/30) is meaningfully
+  higher than `gpt-4o-mini`'s (46.7%, 14/30) — driven mostly by the
+  `alignment` dimension (adherence to standard clinical safety/referral
+  guidance), gated at a stricter threshold than general quality. Overall
+  quality-gate pass rate across both models: **56.7%** (17/30) — gates
+  require ROUGE-L, token-F1, judge score, groundedness, *and* alignment to
+  all clear their thresholds simultaneously, so a correct-but-differently-
+  phrased answer can still fail on lexical overlap alone.
 - **Drift (Phase 2):** across the 3 simulated monthly snapshots, dataset
   drift severity rose from 80% to 100% of monitored columns, and the
   ROUGE-L column's p-value shrank from `4.7e-05` to `3.2e-33` — drift
   compounding, not noise.
-- **Cost (Phase 3):** `wk2_agent`'s marginal per-request cost is $0
-  (Ollama Cloud is flat-rate), but its average latency (7.6s, driven by
-  120b-cloud tool-calling) exceeds the 5s ceiling used here — so the
-  savings analysis correctly reports this as a **latency problem, not a
-  cost problem**, rather than recommending a model swap that would also
-  regress quality.
-- **Tests:** 29 tests across metrics, quality gates, drift alerting, cost
+- **Cost (Phase 3):** cross-checked against Phase 1's quality gates before
+  surfacing any model-substitution recommendation, so a cheaper model is
+  never recommended if it would also regress quality below the configured
+  thresholds.
+- **Tests:** 30 tests across metrics, quality gates, drift alerting, cost
   savings logic, dashboard data-loading, and PDF generation — all
   synthetic/unit-level (no live API calls required to run `pytest`).
 
-## Continuity with Week 2
+## System under test
 
-The **system under test** for this capstone is the actual AfyaPlus agent
-built in `wk2_capstone_project` — the RAG-grounded, tool-using, PII-masking
-clinical routing agent — not a bare chat completion. Phase 1's evaluation
-pipeline calls `wk2_capstone_project`'s `build_agent()` /
-`pipeline.handle_message()` directly (see `SYSTEM_UNDER_TEST_MODE=wk2_agent`
-in `.env`), so every quality, drift, and cost number in this dashboard
-describes the real system a stakeholder would actually run, exercising its
-privacy masking, grounded retrieval, and clinical tools end-to-end. A
-`direct_llm` fallback mode remains available for quick model-comparison
-runs that don't need the wk2 dependency.
-
-```
-wk2_capstone_project/            (Week 2 — the system being observed)
-  src/afyaplus_agent/
-    pipeline.py  ← handle_message(agent, session, text)
-    agent/orchestrator.py  ← build_agent()
-        ▲
-        │ imported directly (WK2_CAPSTONE_PATH)
-        │
-wk3_capstone_project/            (Week 3 — this repo, observes the above)
-  evaluation/  drift/  cost/  dashboard/  reports/
-```
+Phase 1's default (`SYSTEM_UNDER_TEST_MODE=direct_llm`) evaluates
+`CANDIDATE_MODELS` — **gpt-4o-mini and gpt-4o** — as bare chat completions
+via OpenRouter, per the capstone brief's requirement to evaluate these two
+models directly. A `wk2_agent` mode remains available (legacy/optional):
+it calls `wk2_capstone_project`'s `build_agent()` / `pipeline.handle_message()`
+directly as a subprocess, evaluating the real Week 2 RAG-grounded,
+tool-using, PII-masking clinical routing agent alongside the candidate
+models — useful for comparing a grounded agent against generic-LLM
+baselines, but no longer the default system under test.
 
 ## Architecture / data flow
 
@@ -133,8 +121,10 @@ No MCP server — not in the deliverables for this capstone (see
 ├── executive_summary.pdf           # Phase 5 output (repo root, per checklist)
 ├── evaluation/                     # Phase 1 — see evaluation/README.md
 │   ├── dataset.py  metrics.py  judge.py
-│   ├── system_under_test.py  _wk2_agent_driver.py
+│   ├── system_under_test.py  _wk2_agent_driver.py  (legacy wk2_agent mode)
 │   ├── quality_gates.py  run_evaluation.py
+│   └── raw_metrics_log.csv  llm_judge_matrix.csv
+│       model_comparison_summary.csv  quality_gate_assessment.csv
 ├── drift/                          # Phase 2 — see drift/README.md
 │   ├── reference_snapshot.py  production_simulator.py
 │   ├── drift_pipeline.py  alerting.py  trend_table.py  run_drift_pipeline.py
@@ -172,10 +162,10 @@ pip install -r requirements.txt
 cp .env.example .env   # then fill in OPENROUTER_API_KEY (judge + direct_llm mode)
 ```
 
-`SYSTEM_UNDER_TEST_MODE=wk2_agent` (the default) also requires
-`wk2_capstone_project/.env` to be filled in with a real `OLLAMA_API_KEY` —
-that project's own `config.py` loads its own `.env`, nothing Ollama-related
-needs to be duplicated here.
+Switching to `SYSTEM_UNDER_TEST_MODE=wk2_agent` (legacy/optional — not the
+default) also requires `wk2_capstone_project/.env` to be filled in with a
+real `OLLAMA_API_KEY` — that project's own `config.py` loads its own
+`.env`, nothing Ollama-related needs to be duplicated here.
 
 ### Variable configuration
 
@@ -183,8 +173,8 @@ See `.env.example` for the full, commented list. Grouped by phase:
 
 | Group | Key variables |
 |---|---|
-| System under test | `SYSTEM_UNDER_TEST_MODE`, `WK2_CAPSTONE_PATH`, `CANDIDATE_MODELS`, `JUDGE_MODEL` |
-| Phase 1 — quality gates | `QUALITY_GATE_MIN_ROUGE_L`, `_MIN_TOKEN_F1`, `_MIN_JUDGE_OVERALL`, `_MIN_GROUNDEDNESS` |
+| System under test | `SYSTEM_UNDER_TEST_MODE` (default `direct_llm`), `WK2_CAPSTONE_PATH`, `CANDIDATE_MODELS` (default gpt-4o-mini + gpt-4o), `JUDGE_MODEL` |
+| Phase 1 — quality gates | `QUALITY_GATE_MIN_ROUGE_L`, `_MIN_TOKEN_F1`, `_MIN_JUDGE_OVERALL`, `_MIN_GROUNDEDNESS`, `_MIN_ALIGNMENT` |
 | Phase 2 — drift | `DRIFT_REFERENCE_DATA`, `DRIFT_PRODUCTION_DATA`, `DRIFT_PVALUE_THRESHOLD`, `DRIFT_MONTHLY_REPORT_DIR`, `DRIFT_ALERT_LOG` |
 | Phase 3 — cost | `USD_TO_KSH`, `DAILY_BUDGET_LIMIT_USD`, `COST_PROJECTION_DAYS`, `COST_LOG_FILE`, `ASSUMED_DAILY_REQUEST_VOLUME` (documented assumption — no live production traffic exists yet) |
 | Phase 4 — dashboard | `DASHBOARD_HOST`, `DASHBOARD_PORT`, `PROMETHEUS_ENABLED` |
