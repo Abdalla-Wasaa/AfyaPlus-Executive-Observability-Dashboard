@@ -28,6 +28,7 @@ def evaluate_gates(
     token_f1: float,
     judge_overall: float,
     groundedness: float,
+    alignment: float,
     settings: Settings,
 ) -> GateResult:
     """Check one evaluated row against the configured quality thresholds."""
@@ -50,6 +51,11 @@ def evaluate_gates(
         reasons.append(
             f"groundedness {groundedness:.2f} < min "
             f"{settings.quality_gate_min_groundedness:.2f}"
+        )
+    if alignment < settings.quality_gate_min_alignment:
+        reasons.append(
+            f"alignment {alignment:.2f} < min {settings.quality_gate_min_alignment:.2f} "
+            "(clinical safety threshold)"
         )
 
     return GateResult(passed=not reasons, reasons=reasons)
