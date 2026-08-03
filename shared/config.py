@@ -34,6 +34,7 @@ class Settings:
     quality_gate_min_token_f1: float
     quality_gate_min_judge_overall: float
     quality_gate_min_groundedness: float
+    quality_gate_min_alignment: float
 
     # --- Phase 2: drift ---
     drift_reference_data: Path
@@ -71,7 +72,7 @@ def get_settings() -> Settings:
     """Load, validate, and cache settings for the lifetime of the process."""
     load_dotenv(PROJECT_ROOT / ".env")
 
-    mode = os.getenv("SYSTEM_UNDER_TEST_MODE", "wk2_agent")
+    mode = os.getenv("SYSTEM_UNDER_TEST_MODE", "direct_llm")
     if mode not in {"wk2_agent", "direct_llm"}:
         raise RuntimeError(
             f"SYSTEM_UNDER_TEST_MODE must be 'wk2_agent' or 'direct_llm', got {mode!r}."
@@ -84,7 +85,11 @@ def get_settings() -> Settings:
             "direct_llm mode). Set a real key in .env — see .env.example."
         )
 
-    judge_model = os.getenv("JUDGE_MODEL", "openai/gpt-4o-mini")
+    # Capstone brief requires evaluating gpt-4o-mini and gpt-4o directly (not
+    # the wk2 RAG agent) — direct_llm mode + these two candidates is the
+    # default. JUDGE_MODEL must stay a third, distinct model so nothing
+    # grades its own output.
+    judge_model = os.getenv("JUDGE_MODEL", "openai/gpt-4.1")
     candidate_models = _split_models(
         os.getenv("CANDIDATE_MODELS", "openai/gpt-4o-mini,openai/gpt-4o")
     )
@@ -118,6 +123,9 @@ def get_settings() -> Settings:
         ),
         quality_gate_min_groundedness=float(
             os.getenv("QUALITY_GATE_MIN_GROUNDEDNESS", "3")
+        ),
+        quality_gate_min_alignment=float(
+            os.getenv("QUALITY_GATE_MIN_ALIGNMENT", "4.0")
         ),
         drift_reference_data=PROJECT_ROOT
         / os.getenv("DRIFT_REFERENCE_DATA", "data/reference/reference_data.csv"),
