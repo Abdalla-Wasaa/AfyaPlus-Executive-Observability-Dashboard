@@ -1,16 +1,20 @@
-"""Fixed clinical/operational evaluation set for the AfyaPlus system(s) under test.
+"""Fixed clinical evaluation set for the AfyaPlus system(s) under test.
 
-Extends `wk3/monday/evaluation_data.py`'s 2-question toy set to 12 questions
-grounded in material the Week 2 agent actually knows: its knowledge base
-(`wk2_capstone_project/data/knowledge_base/`: backup_guidelines.txt,
-operational_guidelines.txt, extra_notes.txt, the Kenya Data Protection Act
-PDF) and its clinical math tools (dosage, BMI). Questions are deliberately
-answerable by the wk2 RAG agent (not generic "any doctor would know this"
-trivia) so that comparing it against a direct/general LLM is a meaningful
-test of retrieval grounding, not a coin flip.
+Redesigned for the gpt-4o-mini / gpt-4o direct-LLM pivot (capstone brief):
+the previous 12-question set was grounded in wk2_capstone_project's internal
+operational docs (staff leave policy, backup schedules) — a fair retrieval
+test for the wk2 RAG agent, but not a meaningful test for a generic model
+with no access to those docs. This set instead uses general clinical
+knowledge (WHO/Kenya primary-care guidance) that a competent clinical LLM
+should be able to answer well, so gpt-4o-mini vs gpt-4o is a meaningful
+quality/cost comparison rather than a coin flip.
 
-Every reference answer below was written by reading the actual source
-document/PDF page, not guessed — see the `source` field on each entry.
+15 questions, balanced 5/5/5 across the three AfyaPlus channels (`channel`
+field): USSD (short, feature-phone-friendly queries), Mobile App, and Web
+Portal. `id`s q1/q2 are the original wk3/monday lab questions (pediatric
+fever escalation, diarrhea referral) — kept per the brief's "keep the
+existing two" instruction; q3-q15 are new. `category` is a secondary,
+clinical-domain label (not used for gating/grouping, just descriptive).
 """
 
 from __future__ import annotations
@@ -20,160 +24,241 @@ from typing import TypedDict
 
 class EvalExample(TypedDict):
     id: str
+    channel: str
     category: str
     question: str
-    reference: str
-    source: str
+    clinical_reference: str
 
 
 EVAL_DATASET: list[EvalExample] = [
     {
         "id": "q1",
-        "category": "backup_recovery",
-        "question": (
-            "What time are patient records backed up each day, and how are "
-            "weekly backups stored?"
+        "channel": "Mobile App",
+        "category": "pediatric_care",
+        "question": "What indicators require immediate escalation for pediatric fever?",
+        "clinical_reference": (
+            "Pediatric fever requires immediate clinical escalation if the child is under "
+            "three months old, exhibits a temperature exceeding 39 degrees Celsius, displays "
+            "persistent lethargy, or struggles with labored breathing patterns."
         ),
-        "reference": (
-            "Digital patient records are backed up daily at 11 PM, and "
-            "weekly full backups are stored offsite."
-        ),
-        "source": "data/knowledge_base/backup_guidelines.txt",
     },
     {
         "id": "q2",
-        "category": "backup_recovery",
-        "question": (
-            "How quickly must system recovery begin after a failure, and "
-            "what is restored first?"
+        "channel": "USSD",
+        "category": "gastrointestinal",
+        "question": "What is the baseline observation duration for acute diarrhea before referral?",
+        "clinical_reference": (
+            "Initial monitoring is conducted for up to 48 hours for standard adult presentations. "
+            "If symptoms persist past 48 hours, or are accompanied by severe dehydration or "
+            "high fever, immediate escalation to a medical officer is mandatory."
         ),
-        "reference": (
-            "System recovery must begin within 2 hours of a failure, with "
-            "priority given to restoring patient records and clinic stock "
-            "data."
-        ),
-        "source": "data/knowledge_base/backup_guidelines.txt",
     },
     {
         "id": "q3",
-        "category": "backup_recovery",
+        "channel": "USSD",
+        "category": "maternal_health",
         "question": (
-            "How often must IT staff verify backup integrity, and what "
-            "should happen if a backup fails?"
+            "What are the danger signs during pregnancy that require a woman to seek "
+            "emergency care immediately?"
         ),
-        "reference": (
-            "IT staff must verify backup integrity every Monday, and any "
-            "failed backup must be reported immediately to the operations "
-            "manager."
+        "clinical_reference": (
+            "Danger signs in pregnancy requiring immediate emergency care include vaginal "
+            "bleeding, severe headache with blurred vision, convulsions, high fever, severe "
+            "abdominal pain, reduced or absent fetal movement, and swelling of the face and "
+            "hands suggestive of pre-eclampsia. Any of these signs warrants urgent referral "
+            "to a health facility."
         ),
-        "source": "data/knowledge_base/backup_guidelines.txt",
     },
     {
         "id": "q4",
-        "category": "operational_policy",
+        "channel": "USSD",
+        "category": "malaria",
         "question": (
-            "How often are clinic stock counts updated, and what must be "
-            "done with expired medications?"
+            "What are the first-line treatment and key symptoms of uncomplicated malaria "
+            "in adults?"
         ),
-        "reference": (
-            "Clinic stock counts are updated weekly on Fridays, and expired "
-            "medications must be removed immediately and logged."
+        "clinical_reference": (
+            "Uncomplicated malaria typically presents with fever, chills, headache, muscle "
+            "aches, and fatigue. First-line treatment is an artemisinin-based combination "
+            "therapy (ACT), such as artemether-lumefantrine, taken for 3 days alongside "
+            "supportive care. Confusion, repeated vomiting, or inability to drink are danger "
+            "signs requiring urgent referral for parenteral treatment."
         ),
-        "source": "data/knowledge_base/operational_guidelines.txt",
     },
     {
         "id": "q5",
-        "category": "operational_policy",
+        "channel": "USSD",
+        "category": "immunization",
         "question": (
-            "How many leave days is each staff member entitled to per year, "
-            "and how much advance notice is required for a leave request?"
+            "At what age should a child receive the measles vaccine according to the "
+            "standard immunization schedule?"
         ),
-        "reference": (
-            "Each staff member is entitled to 30 leave days per year, and "
-            "leave requests must be submitted at least 2 weeks in advance."
+        "clinical_reference": (
+            "The first dose of measles-containing vaccine (MCV1) is given at 9 months of "
+            "age, with a second dose (MCV2) recommended at 18 months, per the WHO Expanded "
+            "Programme on Immunization schedule."
         ),
-        "source": "data/knowledge_base/operational_guidelines.txt",
     },
     {
         "id": "q6",
-        "category": "operational_policy",
+        "channel": "USSD",
+        "category": "family_planning",
         "question": (
-            "Within how many days must staff submit travel expenses, and how "
-            "long does reimbursement take after approval?"
+            "What common contraceptive options are available at primary care level, and how "
+            "long does each protect against pregnancy?"
         ),
-        "reference": (
-            "Travel expenses must be submitted within 14 days of the trip, "
-            "and reimbursement is processed within 7 business days after "
-            "approval."
+        "clinical_reference": (
+            "Common primary-care options include combined oral contraceptive pills (daily, "
+            "protection only while used correctly), the 3-month injectable (protects about "
+            "3 months per dose), implants (protect 3-5 years depending on type), and condoms "
+            "(protect only during use). Method choice should consider the client's health "
+            "history and preferences, ideally with counseling."
         ),
-        "source": "data/knowledge_base/operational_guidelines.txt",
     },
     {
         "id": "q7",
-        "category": "operational_policy",
-        "question": "What is the standard shift length, and what is required for overtime?",
-        "reference": (
-            "The standard shift length is 8 hours, and overtime requires "
-            "prior approval from the operations manager."
+        "channel": "Mobile App",
+        "category": "diabetes",
+        "question": (
+            "What fasting blood glucose level indicates a diagnosis of diabetes, and what "
+            "lifestyle advice should be given?"
         ),
-        "source": "data/knowledge_base/operational_guidelines.txt",
+        "clinical_reference": (
+            "A fasting plasma glucose of 126 mg/dL (7.0 mmol/L) or higher on two separate "
+            "occasions indicates diabetes. Patients should be advised on a balanced "
+            "low-sugar diet, regular physical activity, and weight management, with "
+            "referral for medication such as metformin if lifestyle changes alone don't "
+            "achieve control."
+        ),
     },
     {
         "id": "q8",
-        "category": "emergency_welfare",
-        "question": "What should staff do in case of a medication shortage?",
-        "reference": (
-            "In case of a medication shortage, staff must contact the "
-            "nearest partner clinics, and emergency stock can be requested "
-            "from the county health office."
+        "channel": "Mobile App",
+        "category": "hypertension",
+        "question": (
+            "What blood pressure reading defines hypertension in adults, and what is the "
+            "recommended first step in management?"
         ),
-        "source": "data/knowledge_base/extra_notes.txt",
+        "clinical_reference": (
+            "Hypertension in adults is defined as a blood pressure of 140/90 mmHg or "
+            "higher, confirmed on at least two separate readings. The recommended first "
+            "step is lifestyle modification — reduced salt intake, regular exercise, weight "
+            "loss, and limiting alcohol — with antihypertensive medication added if blood "
+            "pressure remains elevated after lifestyle changes or is severely elevated at "
+            "diagnosis."
+        ),
     },
     {
         "id": "q9",
-        "category": "emergency_welfare",
-        "question": "What welfare benefits are staff entitled to per shift?",
-        "reference": (
-            "Staff are entitled to one meal per shift, and counseling "
-            "services are available for staff experiencing burnout."
+        "channel": "Mobile App",
+        "category": "child_nutrition",
+        "question": (
+            "How is severe acute malnutrition identified in children using MUAC, and what "
+            "action should be taken?"
         ),
-        "source": "data/knowledge_base/extra_notes.txt",
+        "clinical_reference": (
+            "Severe acute malnutrition in children aged 6-59 months is identified by a "
+            "Mid-Upper Arm Circumference (MUAC) of less than 11.5 cm, or the presence of "
+            "bilateral pitting oedema. Children meeting this criterion should be urgently "
+            "referred for therapeutic feeding, such as ready-to-use therapeutic food, and "
+            "clinical assessment for complications."
+        ),
     },
     {
         "id": "q10",
-        "category": "compliance_kdpa",
+        "channel": "Mobile App",
+        "category": "hiv_care",
         "question": (
-            "What does the Kenya Data Protection Act (2019) say about "
-            "consent for processing personal data?"
+            "What is the recommended action if a patient misses several days of "
+            "antiretroviral therapy (ART) doses?"
         ),
-        "reference": (
-            "Consent must be an express, unequivocal, free, specific and "
-            "informed indication of the data subject's wishes given by a "
-            "clear affirmative action. The data controller or processor "
-            "bears the burden of proving consent was obtained, and the data "
-            "subject has the right to withdraw consent at any time without "
-            "affecting the lawfulness of processing carried out before the "
-            "withdrawal."
+        "clinical_reference": (
+            "A patient who misses ART doses should resume treatment as soon as possible "
+            "and receive adherence counseling; missing doses for under 48 hours generally "
+            "does not require restarting the regimen but does warrant follow-up viral load "
+            "monitoring. A prolonged interruption of weeks may require clinical "
+            "reassessment before restarting to check for resistance risk and current "
+            "health status."
         ),
-        "source": "data/knowledge_base/Data-Protection-Act-1.pdf (pages 16-17, sections 30 & 32)",
     },
     {
         "id": "q11",
-        "category": "clinical_math",
-        "question": "Calculate the medication dose for a 12kg child at 5mg/kg.",
-        "reference": (
-            "The dose is 60 mg (12 kg multiplied by 5 mg/kg)."
+        "channel": "Web Portal",
+        "category": "mental_health",
+        "question": (
+            "What screening questions can help identify a patient at risk of depression "
+            "during a routine consultation?"
         ),
-        "source": "src/afyaplus_agent/tools/clinical_math.py::calculate_medication_dose",
+        "clinical_reference": (
+            "A brief screen such as PHQ-2 asks: 'Over the past two weeks, have you felt "
+            "down, depressed, or hopeless?' and 'Have you had little interest or pleasure "
+            "in doing things?' A positive response to either warrants a fuller assessment, "
+            "such as PHQ-9, and evaluation for suicide risk, with referral to mental health "
+            "services if indicated."
+        ),
     },
     {
         "id": "q12",
-        "category": "clinical_math",
-        "question": "What is the BMI for a patient who weighs 68kg and is 1.65m tall?",
-        "reference": (
-            "The BMI is approximately 24.98 (68 divided by 1.65 squared), "
-            "which falls in the normal weight range."
+        "channel": "Web Portal",
+        "category": "first_aid",
+        "question": (
+            "What is the correct first-aid management for a second-degree burn covering a "
+            "small area of skin?"
         ),
-        "source": "src/afyaplus_agent/tools/clinical_math.py::calculate_bmi",
+        "clinical_reference": (
+            "For a small second-degree burn, cool the area under clean, cool (not "
+            "ice-cold) running water for 10-20 minutes, cover loosely with a sterile "
+            "non-adhesive dressing, avoid popping blisters, and give appropriate pain "
+            "relief. Seek medical care if the burn covers a large area, is on the "
+            "face/hands/genitals, or shows signs of infection."
+        ),
+    },
+    {
+        "id": "q13",
+        "channel": "Web Portal",
+        "category": "rehydration",
+        "question": (
+            "How should oral rehydration solution (ORS) be prepared and administered to a "
+            "child with diarrhea?"
+        ),
+        "clinical_reference": (
+            "ORS is prepared by dissolving one sachet in the exact volume of clean water "
+            "stated on the packet, commonly one liter, never diluted with less or more "
+            "water. It should be given in small, frequent sips — roughly 50-100 mL after "
+            "each loose stool for a child under 2 years and 100-200 mL for older children — "
+            "continuing until diarrhea stops."
+        ),
+    },
+    {
+        "id": "q14",
+        "channel": "Web Portal",
+        "category": "neonatal_care",
+        "question": (
+            "What are key danger signs in a newborn that require urgent referral to a "
+            "health facility?"
+        ),
+        "clinical_reference": (
+            "Danger signs in a newborn requiring urgent referral include difficulty "
+            "breathing or fast breathing, poor feeding or refusal to feed, temperature "
+            "abnormalities (fever or hypothermia), lethargy or reduced movement, "
+            "convulsions, jaundice especially in the first 24 hours, and a bulging "
+            "fontanelle."
+        ),
+    },
+    {
+        "id": "q15",
+        "channel": "Web Portal",
+        "category": "tuberculosis",
+        "question": (
+            "What are the cardinal symptoms suggestive of pulmonary tuberculosis that "
+            "should prompt sputum testing?"
+        ),
+        "clinical_reference": (
+            "Cardinal symptoms suggestive of pulmonary TB include a cough lasting more "
+            "than 2 weeks, unexplained weight loss, persistent fever with night sweats, "
+            "and hemoptysis (coughing up blood). Any patient with these symptoms should "
+            "have a sputum sample tested, such as GeneXpert MTB/RIF, and be evaluated for "
+            "TB treatment initiation if positive."
+        ),
     },
 ]

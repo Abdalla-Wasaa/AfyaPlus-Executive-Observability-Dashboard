@@ -1,16 +1,19 @@
 """One interface, two backends, for "the thing being evaluated."
 
-- `wk2_agent`: the real Week 2 AfyaPlus RAG+tools+memory agent, run out of
-  process via `_wk2_agent_driver.py` inside wk2_capstone_project's own venv
-  (see that file's docstring for why this is a subprocess, not an import).
-- `direct_llm`: a bare chat completion per model in `CANDIDATE_MODELS`,
-  via OpenRouter — matches `wk3/monday/model_querier.py`.
+- `direct_llm` (default): a bare chat completion per model in
+  `CANDIDATE_MODELS` — gpt-4o-mini and gpt-4o by default, per the capstone
+  brief — via OpenRouter, matching `wk3/monday/model_querier.py`.
+- `wk2_agent` (legacy/optional): the real Week 2 AfyaPlus RAG+tools+memory
+  agent, run out of process via `_wk2_agent_driver.py` inside
+  wk2_capstone_project's own venv (see that file's docstring for why this
+  is a subprocess, not an import). Kept for continuity but no longer the
+  default system under test — the brief calls for evaluating gpt-4o-mini
+  and gpt-4o directly, not a RAG agent grounded in wk2's internal docs.
 
 `get_active_systems(settings)` decides which backends participate in a run:
-`wk2_agent` mode evaluates the wk2 agent *and* every candidate model (so the
-grounded agent has generic-LLM baselines to be compared against);
-`direct_llm` mode evaluates only the candidate models, for fast iteration
-without the wk2 dependency.
+`direct_llm` mode (default) evaluates only the candidate models;
+`wk2_agent` mode additionally inserts the wk2 agent so it can be compared
+against the same generic-LLM baselines.
 """
 
 from __future__ import annotations
@@ -31,10 +34,12 @@ from shared.config import Settings
 logger = logging.getLogger(__name__)
 
 DIRECT_LLM_SYSTEM_PROMPT = (
-    "You are a clinical operations assistant for the AfyaPlus healthcare "
-    "ecosystem. Answer questions clearly and concisely, citing specific "
-    "figures (times, day counts, amounts) when the question asks for them. "
-    "Keep your answer to 2-4 sentences."
+    "You are a clinical assistant for the AfyaPlus healthcare platform, "
+    "serving patients and health workers across USSD, mobile app, and web "
+    "portal channels. Answer clinical questions clearly and safely, citing "
+    "specific figures (doses, thresholds, timeframes) when the question "
+    "asks for them, and note when urgent referral is warranted. Keep your "
+    "answer to 2-4 sentences."
 )
 
 _WK2_DRIVER_TIMEOUT_S = 90
